@@ -46,8 +46,6 @@ import {
   isOrderDelivered,
   isOrderPendingPayment,
 } from './order-queues'
-import { jsPDF } from 'jspdf'
-
 let cartAudioContext: AudioContext | null = null
 gsap.registerPlugin(useGSAP, ScrollTrigger)
 
@@ -822,6 +820,83 @@ const SERVICES = [
     price: '$35.000',
   },
 ]
+
+type FooterInfoKey = 'envios' | 'tiendas' | 'nosotros' | 'trabaja' | 'blog' | 'prensa'
+type FooterDestination =
+  | { type: 'category'; category: string }
+  | { type: 'section'; section: 'repuestos' }
+  | { type: 'service'; service: (typeof SERVICES)[number] }
+  | { type: 'chat' }
+  | { type: 'legal'; section: 'terminos' }
+  | { type: 'info'; info: FooterInfoKey }
+
+const FOOTER_COLUMNS: { title: string; links: { label: string; destination: FooterDestination }[] }[] = [
+  {
+    title: 'Explorar',
+    links: [
+      { label: 'Bicicletas de Ruta', destination: { type: 'category', category: 'Ruta' } },
+      { label: 'Bicicletas de Montaña', destination: { type: 'category', category: 'Todo Terreno' } },
+      { label: 'Urbanas', destination: { type: 'category', category: 'Urbana' } },
+      { label: 'Accesorios', destination: { type: 'section', section: 'repuestos' } },
+    ],
+  },
+  {
+    title: 'Servicios',
+    links: [
+      { label: 'Mantenimiento', destination: { type: 'service', service: SERVICES[0] } },
+      { label: 'Ensamble', destination: { type: 'service', service: SERVICES[1] } },
+      { label: 'Reparaciones', destination: { type: 'service', service: SERVICES[2] } },
+      { label: 'Asesoría', destination: { type: 'chat' } },
+      { label: 'Envíos', destination: { type: 'info', info: 'envios' } },
+    ],
+  },
+  {
+    title: 'Soporte',
+    links: [
+      { label: 'Centro de Ayuda', destination: { type: 'chat' } },
+      { label: 'Devoluciones', destination: { type: 'legal', section: 'terminos' } },
+      { label: 'Garantía', destination: { type: 'legal', section: 'terminos' } },
+      { label: 'Contacto', destination: { type: 'chat' } },
+      { label: 'Tiendas', destination: { type: 'info', info: 'tiendas' } },
+    ],
+  },
+  {
+    title: 'Empresa',
+    links: [
+      { label: 'Nosotros', destination: { type: 'info', info: 'nosotros' } },
+      { label: 'Trabaja con nosotros', destination: { type: 'info', info: 'trabaja' } },
+      { label: 'Blog', destination: { type: 'info', info: 'blog' } },
+      { label: 'Prensa', destination: { type: 'info', info: 'prensa' } },
+    ],
+  },
+]
+
+const FOOTER_INFO: Record<FooterInfoKey, { title: string; description: string }> = {
+  envios: {
+    title: 'Envíos',
+    description: 'Enviamos a todo Colombia. Los tiempos estimados y el costo se confirman durante la compra; para conocer el estado de un pedido, comunícate con nuestro equipo.',
+  },
+  tiendas: {
+    title: 'Tiendas',
+    description: 'Consulta con nuestro equipo la disponibilidad de productos y las opciones de atención en tu ciudad.',
+  },
+  nosotros: {
+    title: 'Nosotros',
+    description: 'BS Bike Store reúne bicicletas, repuestos y servicios de taller para acompañarte en cada recorrido.',
+  },
+  trabaja: {
+    title: 'Trabaja con nosotros',
+    description: '¿Te interesa colaborar con BS Bike Store? Escríbenos y nuestro equipo te orientará sobre oportunidades disponibles.',
+  },
+  blog: {
+    title: 'Blog',
+    description: '¿Buscas consejos de ciclismo, mantenimiento o recomendaciones de equipo? Nuestro equipo puede ayudarte a encontrar la información que necesitas.',
+  },
+  prensa: {
+    title: 'Prensa',
+    description: 'Para consultas de prensa o solicitudes de información sobre BS Bike Store, comunícate con nuestro equipo.',
+  },
+}
 
 const PART_CATEGORIES = [
   {
@@ -1773,6 +1848,7 @@ function FloatingChatWidget({ user }: { user: AuthUser | null }) {
   const [hasRequested, setHasRequested] = useState(false)
   const [isOpen, setIsOpen] = useState(false)
   const [isDismissed, setIsDismissed] = useState(false)
+  const [isFooterVisible, setIsFooterVisible] = useState(false)
   const [messages, setMessages] = useState<ChatWidgetMessage[]>([])
   const [message, setMessage] = useState('')
   const [loadingHistory, setLoadingHistory] = useState(false)
@@ -1792,6 +1868,18 @@ function FloatingChatWidget({ user }: { user: AuthUser | null }) {
     }
     window.addEventListener(OPEN_CHAT_EVENT, openChat)
     return () => window.removeEventListener(OPEN_CHAT_EVENT, openChat)
+  }, [])
+
+  useEffect(() => {
+    const footer = document.querySelector<HTMLElement>('.site-footer')
+    if (!footer || !('IntersectionObserver' in window)) return
+    const observer = new IntersectionObserver(([entry]) => {
+      const visible = Boolean(entry?.isIntersecting)
+      setIsFooterVisible(visible)
+      if (visible) setIsOpen(false)
+    })
+    observer.observe(footer)
+    return () => observer.disconnect()
   }, [])
 
   useEffect(() => {
@@ -1912,7 +2000,7 @@ function FloatingChatWidget({ user }: { user: AuthUser | null }) {
   if (!hasRequested || isDismissed) return null
 
   return (
-    <div className="bike-chat-widget fixed bottom-4 right-4 z-[130] flex flex-col items-end gap-3">
+    <div className={`bike-chat-widget fixed bottom-4 right-4 z-[130] flex flex-col items-end gap-3 ${isFooterVisible && !isOpen ? 'hidden' : ''}`}>
       {isOpen && (
         <section
           aria-label="Chat de asesoría Bike Store"
@@ -2080,6 +2168,27 @@ function LegalModal({ title, onClose, children }: { title: string; onClose: () =
             {children}
           </div>
         </div>
+      </div>
+    </>
+  )
+}
+
+function FooterInfoModal({ info, onClose, onContact }: { info: FooterInfoKey; onClose: () => void; onContact: () => void }) {
+  const content = FOOTER_INFO[info]
+  return (
+    <>
+      <div className="fixed inset-0 z-[110] bg-black/60" onClick={onClose} />
+      <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+        <section role="dialog" aria-modal="true" aria-labelledby="footer-info-title" className="w-full max-w-lg rounded-2xl bg-white p-6 text-gray-700 shadow-2xl">
+          <div className="mb-4 flex items-start justify-between gap-4">
+            <h2 id="footer-info-title" className="text-xl font-black text-[#1A1A1A]">{content.title}</h2>
+            <button type="button" onClick={onClose} aria-label="Cerrar" className="rounded-full bg-gray-100 px-3 py-1 text-lg">×</button>
+          </div>
+          <p className="leading-relaxed">{content.description}</p>
+          <button type="button" onClick={onContact} className="mt-6 rounded-full bg-[#0D5C3A] px-5 py-3 text-sm font-bold text-white">
+            Contactar al equipo
+          </button>
+        </section>
       </div>
     </>
   )
@@ -2711,6 +2820,7 @@ function CheckoutModal({
                     image.onerror = () => reject(new Error('No fue posible cargar el logo de la factura.'))
                     image.src = logoImg
                   })
+                  const { jsPDF } = await import('jspdf')
                   const pdf = new jsPDF({ unit: 'mm', format: 'a4' })
                   const pageWidth = pdf.internal.pageSize.getWidth()
                   const pageHeight = pdf.internal.pageSize.getHeight()
@@ -6138,6 +6248,7 @@ export default function App() {
   const [userMenuOpen, setUserMenuOpen] = useState(false)
   const [checkoutOpen, setCheckoutOpen] = useState(false)
   const [legalModal, setLegalModal] = useState<'terminos' | 'privacidad' | 'cookies' | null>(null)
+  const [footerInfo, setFooterInfo] = useState<FooterInfoKey | null>(null)
   // The initial experience is always light; the theme control can opt in to dark mode.
   const [darkMode, setDarkMode] = useState(false)
   const appShellRef = useRef<HTMLDivElement>(null)
@@ -6972,6 +7083,30 @@ export default function App() {
     setMenuOpen(false)
   }
 
+  const followFooterDestination = (destination: FooterDestination) => {
+    switch (destination.type) {
+      case 'category':
+        setActiveCategory(destination.category)
+        scrollTo('productos')
+        break
+      case 'section':
+        scrollTo(destination.section)
+        break
+      case 'service':
+        runPrimaryTransition('Abriendo agenda de servicio…', () => setSelectedService(destination.service))
+        break
+      case 'chat':
+        window.dispatchEvent(new Event(OPEN_CHAT_EVENT))
+        break
+      case 'legal':
+        setLegalModal(destination.section)
+        break
+      case 'info':
+        setFooterInfo(destination.info)
+        break
+    }
+  }
+
   const handleSearchToggle = () => {
     setSearchOpen((v) => !v)
     setTimeout(() => searchRef.current?.focus(), 100)
@@ -7646,7 +7781,9 @@ export default function App() {
             {SERVICES.map((s) => (
               <button
                 key={s.title}
-                onClick={() => runPrimaryTransition('Abriendo agenda de servicio…', () => setSelectedService(s))}
+                onClick={() => s.title === 'Envío Express'
+                  ? setFooterInfo('envios')
+                  : runPrimaryTransition('Abriendo agenda de servicio…', () => setSelectedService(s))}
                 className="bg-white/5 border border-white/10 rounded-2xl p-7 hover:border-[#0D5C3A] hover:bg-[#0D5C3A]/10 transition-all duration-300 group text-left"
               >
                 <div className="service-section__accent mb-5 group-hover:text-white transition-colors">{s.icon}</div>
@@ -7688,22 +7825,18 @@ export default function App() {
               <p className="text-sm leading-relaxed text-gray-500">Tu tienda de bicicletas de confianza. Equipos de alto rendimiento para cada tipo de ruta.</p>
             </div>
 
-            {[
-              { title: 'Explorar', links: ['Bicicletas de Ruta', 'Bicicletas de Montaña', 'Urbanas', 'Accesorios'] },
-              { title: 'Servicios', links: ['Mantenimiento', 'Ensamble', 'Reparaciones', 'Asesoría', 'Envíos'] },
-              { title: 'Soporte', links: ['Centro de Ayuda', 'Devoluciones', 'Garantía', 'Contacto', 'Tiendas'] },
-              { title: 'Empresa', links: ['Nosotros', 'Trabaja con nosotros', 'Blog', 'Prensa'] },
-            ].map((col) => (
+            {FOOTER_COLUMNS.map((col) => (
               <div key={col.title}>
                 <h4 className="text-white font-black text-sm mb-4 tracking-wide" style={{ fontFamily: 'Montserrat, sans-serif' }}>{col.title}</h4>
                 <ul className="space-y-2.5">
-                  {col.links.map((l) => (
-                    <li key={l}>
+                  {col.links.map(({ label, destination }) => (
+                    <li key={label}>
                       <button
-                        onClick={() => scrollTo(col.title === 'Servicios' ? 'servicios' : 'productos')}
+                        type="button"
+                        onClick={() => followFooterDestination(destination)}
                         className="site-footer__link text-sm hover:text-[#1A8A5A] transition-colors text-left"
                       >
-                        {l}
+                        {label}
                       </button>
                     </li>
                   ))}
@@ -7821,6 +7954,16 @@ export default function App() {
       {legalModal === 'terminos' && <TerminosModal onClose={() => setLegalModal(null)} />}
       {legalModal === 'privacidad' && <PrivacidadModal onClose={() => setLegalModal(null)} />}
       {legalModal === 'cookies' && <CookiesModal onClose={() => setLegalModal(null)} />}
+      {footerInfo && (
+        <FooterInfoModal
+          info={footerInfo}
+          onClose={() => setFooterInfo(null)}
+          onContact={() => {
+            setFooterInfo(null)
+            window.dispatchEvent(new Event(OPEN_CHAT_EVENT))
+          }}
+        />
+      )}
       {!adminOpen && !adminLoginOpen && <FloatingChatWidget user={currentUser} />}
       {pageTransition && (
         <div className="store-transition-screen fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/25 p-4 backdrop-blur-[2px]" role="status" aria-live="polite">

@@ -43,7 +43,7 @@ export default defineConfig(({ mode }) => {
       headers: securityHeaders,
       proxy: {
         '/api': {
-          target: process.env.API_PROXY_TARGET || 'http://127.0.0.1:4000',
+          target: process.env.API_PROXY_TARGET || 'http://127.0.0.1:4001',
           changeOrigin: true,
         },
       },
@@ -101,11 +101,11 @@ function figmaSiteConfiguration(config: FigmaSiteConfiguration): Plugin {
     return html.replace(`<!-- ${slotName} -->`, content)
   }
 
-  const title = config.title ?? "Figma Make App"
+  const title = config.title ?? 'BS Bike Store | Bicicletas, repuestos y servicios'
   const description = config.description ?? ''
   const favicon = config.icons?.icon ?? ''
   const socialImage = config.openGraph?.image ?? ''
-  const language = sanitizeHtmlValue(config.language) || 'en'
+  const language = sanitizeHtmlValue(config.language) || 'es'
   const googleAnalyticsId = sanitizeHtmlValue(config.analytics?.googleAnalyticsId)
   const headStart = config.customScripts?.headStart ?? ''
   const headEnd = config.customScripts?.headEnd ?? ''

@@ -8,7 +8,7 @@ import { pool } from './db.js'
 import { ensureInitialAdmin } from './bootstrap-admin.js'
 
 const app = express()
-const port = Number(process.env.PORT ?? 4000)
+const port = Number(process.env.PORT ?? 4001)
 const isProduction = process.env.NODE_ENV === 'production'
 const allowedOrigins = (process.env.FRONTEND_ORIGIN ?? 'http://localhost:8444')
   .split(',')
